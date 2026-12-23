@@ -34,7 +34,7 @@ jobs:
       - run: GITHUB_REF_NAME="v1.0.$GITHUB_RUN_NUMBER" gradle :app:assembleRelease
         env:
           KEY_PASS: ${{ secrets.KEY_PASS }}
-      - run: cp app/build/outputs/apk/release/app-release.apk hypertv.apk
-      - run: gh release create "v1.0.$GITHUB_RUN_NUMBER" hypertv.apk --target "$(git rev-parse HEAD)" --generate-notes
+      - run: cp app/build/outputs/apk/release/app-release.apk grezztv.apk
+      - run: gh release create "v1.0.$GITHUB_RUN_NUMBER" grezztv.apk --target "$(git rev-parse HEAD)" --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}
