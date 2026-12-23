@@ -3,7 +3,7 @@ android {
     namespace 'it.lettore'
     compileSdk 35
     defaultConfig {
-        applicationId 'it.lettore.iptv'
+        applicationId 'it.lettore_grez.iptv'
         minSdk 23
         targetSdk 35
         versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1') as int)
