@@ -175,7 +175,7 @@ class MainActivity : Activity() {
         main.addView(right, LinearLayout.LayoutParams(0, -2, 2f))
         box.addView(main)
         box.addView(TextView(this).apply {
-            text = "Developed by NON SI PUO' FARE"; textSize = 11f
+            text = "N'pare iu a sviluppai O Grez Porcellanato"; textSize = 11f
             setTextColor(Color.WHITE); gravity = Gravity.CENTER
         })
         home = ScrollView(this).apply { isFillViewport = true; addView(box) }
