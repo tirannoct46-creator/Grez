@@ -31,7 +31,7 @@ import kotlin.concurrent.thread
 
 data class Item(val name: String, val group: String, val url: String, val series: String = "", val icon: String = "", val added: Long = 0)
 
-private val RED = Color.rgb(204, 0, 0)
+private val RED = Color.rgb(106, 27, 154)
 private val KINDS = listOf("live", "vod", "series")
 private val TITLES = listOf("TV", "Film", "Serie")
 
@@ -164,18 +164,18 @@ class MainActivity : Activity() {
         box.addView(top)
         fun space(w: Int, weight: Float) = LinearLayout.LayoutParams(w, -2, weight).apply { setMargins(dp(6), dp(6), dp(6), 0) }
         val main = LinearLayout(this)
-        main.addView(tile(0, "📺\nDIRETTA TV", 0xFFFF3B30, 0xFF7A0000, 170), space(0, 1.1f))
+        main.addView(tile(0, "📺\nDIRETTA TV", 0xFF9333EA, 0xFF3B0764, 170), space(0, 1.1f))
         val right = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val pair = LinearLayout(this)
-        pair.addView(tile(1, "▶\nFILM", 0xFFD0021B, 0xFF2B0007, 110), space(0, 1f))
-        pair.addView(tile(2, "🎬\nSERIE", 0xFF4A4A55, 0xFF101014, 110), space(0, 1f))
+        pair.addView(tile(1, "▶\nFILM", 0xFFDB2777, 0xFF4A0D2E, 110), space(0, 1f))
+        pair.addView(tile(2, "🎬\nSERIE", 0xFF0891B2, 0xFF0B2545, 110), space(0, 1f))
         right.addView(pair)
         right.addView(row(dp(50), button("★ Preferiti", 13f) { favorites() },
             button("⏺ Registrazioni", 13f) { recordings() }, button("⏹ Ferma REC", 13f) { stopRecording() }))
         main.addView(right, LinearLayout.LayoutParams(0, -2, 2f))
         box.addView(main)
         box.addView(TextView(this).apply {
-            text = "N'pare iu a sviluppai O Grez Porcellanato"; textSize = 11f
+            text = "N'Bare iu a sviluppai: O Grez Porcellanato"; textSize = 11f
             setTextColor(Color.WHITE); gravity = Gravity.CENTER
         })
         home = ScrollView(this).apply { isFillViewport = true; addView(box) }
@@ -224,7 +224,7 @@ class MainActivity : Activity() {
         loading = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; visibility = View.GONE
             setPadding(dp(16), dp(10), dp(16), dp(10))
-            background = shape(0xF0202026.toInt(), 0xF0000000.toInt(), Color.RED)
+            background = shape(0xF0202026.toInt(), 0xF0000000.toInt(), Color.CYAN)
             addView(loadingText); addView(bar, LinearLayout.LayoutParams(-1, -2))
         }
     }
@@ -257,7 +257,7 @@ class MainActivity : Activity() {
 
     private fun buildBrowse() {
         catList = ListView(this)
-        catList.selector = ColorDrawable(0x66FF0000)
+        catList.selector = ColorDrawable(0x6622D3EE)
         catList.isDrawSelectorOnTop = true
         catList.setOnItemClickListener { _, _, i, _ ->
             group = groups[i].first; title.text = groups[i].second
@@ -810,7 +810,7 @@ class MainActivity : Activity() {
                 }
                 (line.getChildAt(0) as TextView).text = groups[i].second
                 (line.getChildAt(1) as TextView).text = groups[i].third.toString()
-                line.setBackgroundColor(if (groups[i].first == group) 0xFF8B0000.toInt() else Color.TRANSPARENT)
+                line.setBackgroundColor(if (groups[i].first == group) 0xFF7E22CE.toInt() else Color.TRANSPARENT)
                 return line
             }
         }
@@ -878,7 +878,7 @@ class Stripes : android.graphics.drawable.Drawable() {
         val w = bounds.width().toFloat()
         val h = bounds.height().toFloat()
         paint.shader = android.graphics.LinearGradient(0f, 0f, w, h,
-            intArrayOf(0xFF2A0000.toInt(), RED, 0xFF4A0000.toInt()), null, android.graphics.Shader.TileMode.CLAMP)
+            intArrayOf(0xFF150A2E.toInt(), RED, 0xFF1B1040.toInt()), null, android.graphics.Shader.TileMode.CLAMP)
         canvas.drawRect(bounds, paint)
         paint.shader = null
         fun band(x: Float, width: Float, color: Int) {
@@ -889,8 +889,8 @@ class Stripes : android.graphics.drawable.Drawable() {
             canvas.drawPath(path, paint)
         }
         band(w * 0.52f, w * 0.12f, 0x55000000)
-        band(w * 0.66f, w * 0.025f, 0x40FFFFFF)
-        band(w * 0.71f, w * 0.008f, 0x40FFFFFF)
+        band(w * 0.66f, w * 0.025f, 0x9022D3EE.toInt())
+        band(w * 0.71f, w * 0.008f, 0x90EC4899.toInt())
     }
     override fun setAlpha(alpha: Int) {}
     override fun setColorFilter(filter: android.graphics.ColorFilter?) {}
