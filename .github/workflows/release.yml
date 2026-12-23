@@ -1,0 +1,40 @@
+name: release
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sistema i file
+        run: |
+          move() { if [ -f "$1" ]; then mkdir -p "$(dirname "$2")"; git mv -f "$1" "$2"; fi; }
+          M=app/src/main
+          move MainActivity.kt $M/java/it/lettore/MainActivity.kt
+          move Recorder.kt $M/java/it/lettore/Recorder.kt
+          move AndroidManifest.xml $M/AndroidManifest.xml
+          move logo.png $M/res/drawable-nodpi/logo.png
+          move banner.png $M/res/drawable-xhdpi/banner.png
+          move icon.png $M/res/mipmap-xxxhdpi/icon.png
+          rm -f "build (1).gradle" $M/java/it/lettore/Multi.kt
+          git add -A
+          if ! git diff --cached --quiet; then
+            git config user.name github-actions
+            git config user.email github-actions@users.noreply.github.com
+            git commit -m "Sistema i file"
+            git push
+          fi
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.10.2' }
+      - run: echo "${{ secrets.KEY_BASE64 }}" | base64 -d > chiave.p12
+      - run: GITHUB_REF_NAME="v1.0.$GITHUB_RUN_NUMBER" gradle :app:assembleRelease
+        env:
+          KEY_PASS: ${{ secrets.KEY_PASS }}
+      - run: cp app/build/outputs/apk/release/app-release.apk hypertv.apk
+      - run: gh release create "v1.0.$GITHUB_RUN_NUMBER" hypertv.apk --target "$(git rev-parse HEAD)" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

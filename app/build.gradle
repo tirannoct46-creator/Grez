@@ -1,0 +1,27 @@
+plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android' }
+android {
+    namespace 'it.lettore'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'it.lettore.iptv'
+        minSdk 23
+        targetSdk 35
+        versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1') as int)
+        versionName((System.getenv('GITHUB_REF_NAME') ?: 'v1.0.0').replaceFirst('v', ''))
+        buildConfigField 'String', 'REPO', "\"${System.getenv('GITHUB_REPOSITORY') ?: ''}\""
+    }
+    buildFeatures { buildConfig true }
+    signingConfigs { release {
+        storeFile rootProject.file('chiave.p12'); storeType 'pkcs12'
+        storePassword System.getenv('KEY_PASS'); keyAlias 'lettore'; keyPassword System.getenv('KEY_PASS')
+    } }
+    buildTypes { release { signingConfig signingConfigs.release } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    kotlinOptions { jvmTarget = '17' }
+}
+dependencies {
+    def m = '1.5.1'
+    implementation "androidx.media3:media3-exoplayer:$m"
+    implementation "androidx.media3:media3-exoplayer-hls:$m"
+    implementation "androidx.media3:media3-ui:$m"
+}
