@@ -24,7 +24,7 @@ class Recorder : Service() {
                 NotificationChannel("rec", "Registrazione", NotificationManager.IMPORTANCE_LOW))
             Notification.Builder(this, "rec")
         } else Notification.Builder(this)
-        startForeground(1, builder.setContentTitle("HYPER TV sta registrando")
+        startForeground(1, builder.setContentTitle("Grezz TV sta registrando")
             .setSmallIcon(android.R.drawable.presence_video_online).build())
         val url = intent?.getStringExtra("url")
         if (url == null || active) return START_NOT_STICKY
