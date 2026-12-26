@@ -84,6 +84,8 @@ class MainActivity : Activity() {
         stage.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob ->
             if (r - l != or - ol || b - t != ob - ot) stage.post { applyFormat() }
         }
+        restartButton = button("⏮ Dall'inizio", 12f) { restart() }.apply { visibility = View.GONE; alpha = 0.8f }
+        stage.addView(restartButton, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START))
         buildHome()
         buildBrowse()
         val root = FrameLayout(this).apply { background = Stripes(); fitsSystemWindows = true }
@@ -91,6 +93,7 @@ class MainActivity : Activity() {
         buildLoading()
         root.addView(loading, FrameLayout.LayoutParams(dp(360), -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
         setContentView(root)
+        if (state == null) root.addView(Intro(this) { root.removeView(it) }, FrameLayout.LayoutParams(-1, -1))
         showHome()
         if (lists().isEmpty() && source.isNotEmpty()) storeList("Lista 1")
         reload()
@@ -158,6 +161,8 @@ class MainActivity : Activity() {
             format24Hour = "HH:mm  dd/MM/yyyy"; format12Hour = "HH:mm  dd/MM/yyyy"
             textSize = 13f; setTextColor(Color.WHITE); setPadding(dp(16), 0, 0, 0)
         }, LinearLayout.LayoutParams(0, -2, 1f))
+        top.addView(button("⚙", 24f) { settings() }.apply { contentDescription = "Impostazioni" },
+            LinearLayout.LayoutParams(dp(56), dp(46)).apply { rightMargin = dp(8) })
         top.addView(button("", 1f) { playlists() }.apply {
             contentDescription = "Playlist"; foreground = SwitchUsers(); foregroundGravity = Gravity.FILL
         }, LinearLayout.LayoutParams(dp(56), dp(46)))
@@ -383,6 +388,42 @@ class MainActivity : Activity() {
         }
     }
 
+    private lateinit var restartButton: Button
+    private val players = arrayOf("Lettore interno", "MX Player", "VLC", "Scegli ogni volta")
+
+    private fun settings() {
+        AlertDialog.Builder(this).setTitle("Impostazioni: lettore video")
+            .setSingleChoiceItems(players, prefs.getInt("player", 0)) { dialog, i ->
+                prefs.edit().putInt("player", i).apply()
+                dialog.dismiss()
+            }.show()
+    }
+
+    private fun openExternal(item: Item) {
+        val choice = prefs.getInt("player", 0)
+        val packages: List<String?> = when (choice) {
+            1 -> listOf("com.mxtech.videoplayer.pro", "com.mxtech.videoplayer.ad")
+            2 -> listOf("org.videolan.vlc")
+            else -> listOf(null)
+        }
+        for (name in packages) {
+            val intent = Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(item.url), "video/*")
+                .putExtra("title", item.name)
+            val target = if (name == null) Intent.createChooser(intent, "Apri con") else intent.setPackage(name)
+            if (runCatching { startActivity(target) }.isSuccess) return
+        }
+        say("${players[choice]} non è installato: uso il lettore interno")
+        play(item); setFull(true)
+    }
+
+    private fun isVod(item: Item?): Boolean {
+        val u = item?.url?.lowercase() ?: return false
+        return u.startsWith("file:") || "/movie/" in u || "/series/" in u ||
+            listOf(".mp4", ".mkv", ".avi").any { u.endsWith(it) }
+    }
+
+    private fun restart() { player.seekTo(0); player.play() }
+
     private fun chooseFormat() {
         AlertDialog.Builder(this).setTitle("Formato video")
             .setSingleChoiceItems(formats.toTypedArray(), prefs.getInt("format", 0)) { dialog, i ->
@@ -410,6 +451,7 @@ class MainActivity : Activity() {
     private fun setFull(value: Boolean) {
         full = value
         formatButton.visibility = if (value) View.VISIBLE else View.GONE
+        restartButton.visibility = if (value && isVod(playing)) View.VISIBLE else View.GONE
         if (!value) { player.stop(); playing = null }
         stage.visibility = if (value) View.VISIBLE else View.GONE
         val visibility = if (value) View.GONE else View.VISIBLE
@@ -436,6 +478,7 @@ class MainActivity : Activity() {
     // A schermo intero: su e giù cambiano canale, OK mette in pausa.
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
         if (full && e.action == KeyEvent.ACTION_DOWN) when (e.keyCode) {
+            KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_MEDIA_PREVIOUS -> if (isVod(playing)) { restart(); return true }
             KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_CHANNEL_UP -> { zap(-1); return true }
             KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_CHANNEL_DOWN -> { zap(1); return true }
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
@@ -673,7 +716,8 @@ class MainActivity : Activity() {
     private fun open(item: Item) {
         remember(item)
         if (item.series.isEmpty()) {
-            play(item); setFull(true)
+            if (prefs.getInt("player", 0) != 0 && item.url.startsWith("http")) openExternal(item)
+            else { play(item); setFull(true) }
             return
         }
         val back = all
@@ -896,4 +940,109 @@ class Stripes : android.graphics.drawable.Drawable() {
     override fun setColorFilter(filter: android.graphics.ColorFilter?) {}
     @Deprecated("Deprecated in Java")
     override fun getOpacity() = android.graphics.PixelFormat.OPAQUE
+}
+
+// Intro animata di 15 secondi, disegnata su una tela 800 x 360. Un tocco (o OK) la salta.
+class Intro(context: android.content.Context, private val done: (View) -> Unit) : View(context) {
+    private val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    private val logo = android.graphics.BitmapFactory.decodeResource(resources, R.drawable.logo)
+    private var start = 0L
+    private var finished = false
+    private val end = Runnable { finish() }
+
+    init {
+        isFocusable = true; isFocusableInTouchMode = true
+        setOnClickListener { finish() }
+        postDelayed(end, 15000)
+    }
+    private fun finish() { if (!finished) { finished = true; removeCallbacks(end); done(this) } }
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); requestFocus() }
+
+    private fun box(c: android.graphics.Canvas, l: Float, t: Float, r: Float, b: Float, color: Int, round: Float = 0f) {
+        p.color = color; c.drawRoundRect(l, t, r, b, round, round, p)
+    }
+    private fun dot(c: android.graphics.Canvas, x: Float, y: Float, r: Float, color: Int) {
+        p.color = color; c.drawCircle(x, y, r, p)
+    }
+    private fun line(c: android.graphics.Canvas, color: Int, width: Float, vararg v: Float) {
+        p.color = color; p.strokeWidth = width; p.strokeCap = android.graphics.Paint.Cap.ROUND
+        var i = 0
+        while (i + 3 < v.size) { c.drawLine(v[i], v[i + 1], v[i + 2], v[i + 3], p); i += 2 }
+    }
+    private fun shape(c: android.graphics.Canvas, color: Int, vararg v: Float) {
+        val path = android.graphics.Path()
+        path.moveTo(v[0], v[1])
+        for (i in 2 until v.size step 2) path.lineTo(v[i], v[i + 1])
+        path.close(); p.color = color; c.drawPath(path, p)
+    }
+
+    override fun onDraw(c: android.graphics.Canvas) {
+        if (start == 0L) start = android.os.SystemClock.uptimeMillis()
+        val t = (android.os.SystemClock.uptimeMillis() - start) / 1000f
+        c.drawColor(Color.BLACK)
+        val s = minOf(width / 800f, height / 360f)
+        c.save(); c.translate((width - 800 * s) / 2, (height - 360 * s) / 2); c.scale(s, s)
+        c.clipRect(0f, 0f, 800f, 360f)
+        scene(c, t)
+        if (t > 11.5f) {
+            val a = minOf(1f, (t - 11.5f) / 1.5f)
+            box(c, 0f, 0f, 800f, 360f, Color.argb((a * 210).toInt(), 0, 0, 0))
+            val size = 200f + 100f * a
+            p.color = Color.WHITE; p.alpha = (a * 255).toInt()
+            val h = size * logo.height / logo.width
+            c.drawBitmap(logo, null, android.graphics.RectF(400 - size / 2, 180 - h / 2, 400 + size / 2, 180 + h / 2), p)
+            p.alpha = 255
+        }
+        c.restore()
+        if (!finished) postInvalidateOnAnimation()
+    }
+
+    private fun scene(c: android.graphics.Canvas, t: Float) {
+        box(c, 0f, 0f, 800f, 360f, 0xFF1B1040.toInt())
+        dot(c, 660f, 80f, 45f, 0xFFEC4899.toInt())
+        for (i in 0..11) {
+            val x = 900f - (t * 40 + i * 90) % 1080
+            box(c, x, 130f + (i * 47) % 100, x + 70, 300f, 0xFF2E1065.toInt())
+            box(c, x + 15, 250f, x + 25, 262f, 0xFF22D3EE.toInt())
+        }
+        box(c, 0f, 300f, 800f, 360f, 0xFF120A28.toInt())
+        // Cammina fino al centro, poi si ferma.
+        val walking = t < 8f
+        val x = -80f + 480f * minOf(1f, t / 8f)
+        val swing = if (walking) kotlin.math.sin(t * 6) else 0.15f
+        val bob = if (walking) kotlin.math.abs(kotlin.math.cos(t * 6)) * 5 else 0f
+        c.save(); c.translate(x, 310f - bob)
+        for (side in listOf(-1f, 1f)) {
+            val foot = side * swing * 38
+            line(c, 0xFF312E81.toInt(), 22f, 0f, -90f, foot / 2, -48f, foot, -8f)
+            line(c, Color.WHITE, 14f, foot, -5f, foot + 18, -5f)
+        }
+        line(c, 0xFF6D28D9.toInt(), 16f, -18f, -165f, -30f - swing * 25, -105f)
+        box(c, -32f, -185f, 32f, -82f, 0xFF7C3AED.toInt(), 20f)
+        box(c, -32f, -125f, 32f, -112f, 0xFF22D3EE.toInt())
+        line(c, 0xFF8B5CF6.toInt(), 16f, 18f, -165f, 30f + swing * 25, -105f)
+        line(c, 0xFFEC4899.toInt(), 4f, -8f, -178f, -10f, -145f)
+        line(c, 0xFFEC4899.toInt(), 4f, 10f, -178f, 12f, -145f)
+        // Testa con capelli lunghi dietro e occhi semichiusi.
+        val hair = 0xFF231A2E.toInt()
+        box(c, -38f, -250f, 4f, -175f, hair, 20f)
+        dot(c, 4f, -218f, 34f, 0xFFF2B28C.toInt())
+        shape(c, hair, -32f, -225f, -26f, -258f, 8f, -272f, 40f, -250f, 46f, -232f, 12f, -244f, -12f, -232f)
+        for (e in listOf(6f, 26f)) {
+            line(c, hair, 4f, e - 7, -222f, e + 7, -222f)
+            dot(c, e, -218f, 2.5f, hair)
+        }
+        line(c, 0xFFB86B5A.toInt(), 3f, 10f, -198f, 24f, -200f)
+        dot(c, -12f, -208f, 5f, 0xFF22D3EE.toInt())
+        // Gli occhiali da sole si abbassano quando si ferma.
+        val drop = 18f * ((t - 8.3f) / 1.2f).coerceIn(0f, 1f)
+        c.save(); c.translate(0f, drop)
+        for (e in listOf(6f, 26f)) {
+            box(c, e - 9, -227f, e + 9, -212f, 0xFF050505.toInt(), 5f)
+            line(c, 0xFF22D3EE.toInt(), 2f, e - 5, -223f, e - 1, -223f)
+        }
+        line(c, 0xFF050505.toInt(), 3f, 15f, -223f, 17f, -223f, -3f, -223f, -26f, -220f)
+        c.restore()
+        c.restore()
+    }
 }
